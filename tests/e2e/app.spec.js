@@ -110,7 +110,7 @@ test('focus, shuffle and the full plan', async ({ page }) => {
   await expect(page.locator('.block-h h3').first()).toHaveText('Warm-up');
   await page.locator('#plan .pv-item').first().click();
   await expect(page.locator('#sheet')).toHaveClass(/show/);
-  await expect(page.locator('#sheet .ex-stage svg')).toBeVisible();
+  await expect(page.locator('#sheet .ex-stage > .fig')).toBeVisible();
   await page.locator('#sheet [data-close]').click();
   await page.goBack();
   await expect(page.locator('#home')).toBeVisible();
@@ -327,11 +327,41 @@ test('the demo animates in the player', async ({ page }) => {
   expect(await d()).not.toBe(a);
 });
 
+test('the sun follows the workout: up with the time picked and with every set done', async ({ page }) => {
+  const errors = await open(page, { state: ONBOARDED });
+  const sun = scr => page.evaluate(s => parseFloat(document.querySelector(`${s} .scene`).style.getPropertyValue('--s')), scr);
+  await page.locator('.preset[data-min="5"]').click();
+  const low = await sun('#home');
+  await page.locator('.preset[data-min="60"]').click();
+  expect(await sun('#home')).toBeGreaterThan(low);
+  await page.locator('#start-btn').click();
+  const start = await sun('#player');
+  await toRepSet(page);
+  await tap(page, '#pl-done');
+  expect(await sun('#player')).toBeGreaterThan(start);
+  expect(errors).toEqual([]);
+});
+
+test('the athlete stands on the ground of the yard, and a move seen from above has no horizon', async ({ page }) => {
+  await open(page, { state: ONBOARDED });
+  await page.locator('#start-btn').click();
+  const gap = () => page.evaluate(() => {
+    const svg = document.querySelector('#pl-stage > .fig'), scene = document.querySelector('#player .scene');
+    const m = svg.getScreenCTM();
+    return Math.abs(m.d * FLOOR + m.f - scene.getBoundingClientRect().top - parseFloat(scene.style.getPropertyValue('--floor')));
+  });
+  expect(await gap()).toBeLessThan(2);
+  await toRepSet(page);
+  expect(await gap()).toBeLessThan(2);
+  await page.setViewportSize({ width: 700, height: 900 });
+  await expect.poll(gap).toBeLessThan(2);
+});
+
 for (const [w, h] of [[320, 568], [375, 667], [390, 844], [430, 932]]) {
   test(`layout at ${w}×${h}: no horizontal scroll, thumb-sized controls`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await open(page, { state: ONBOARDED });
-    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const overflow = () => page.evaluate(vw => document.documentElement.scrollWidth - vw, w);   // innerWidth grows with an overflow, so compare with the real width
     expect(await overflow()).toBeLessThanOrEqual(0);
     for (const sel of ['#start-btn', '.preset[data-min="45"]', '#settings-btn', '#history-btn', '#shuffle']) {
       const b = await page.locator(sel).boundingBox();

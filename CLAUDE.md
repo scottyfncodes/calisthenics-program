@@ -2,6 +2,7 @@
 
 - No build step: the app is static files (`index.html`, `program.html`, `js/`). Run `npm run check` and `npm test` before pushing.
 - The look is deliberate: dark chalk-green surfaces, a sun-orange accent, Oswald / Work Sans / JetBrains Mono, and category colors (push, pull, legs, core, mobility) that carry meaning. Keep new UI inside that system.
+- The world is a training yard at sunrise (`js/scene.js`), and the sun's height always means something: time picked, or workout done. Figures stand on its ground line (`FLOOR_AT` in `js/figure.js`, `placeScene` in `index.html`); keep new scenes and thumbnails lined up with it.
 
 ## Design guardrails
 

@@ -1,5 +1,5 @@
-/* Stick-figure engine shared by the on-demand app (index.html) and the classic
-   12-week program (program.html). Pure geometry: scripts/check.js runs it in Node.
+/* Figure engine shared by the on-demand app (index.html) and the classic
+   12-week program (program.html). The rig is pure geometry: scripts/check.js runs it in Node.
    Loaded as a classic script; everything here is a global. */
 /* FIGURE ENGINE START */
 /* One skeleton for every exercise. Bones have fixed lengths, so a figure can
@@ -9,7 +9,7 @@
    - a hand or foot that is planted on something is given as a fixed target
      and the elbow/knee is solved (two-bone IK), so contacts don't slide.
    Coordinates are SVG user units (y down), angles in degrees (0 = +x,
-   90 = straight down). Side views are drawn with the far-side limbs dimmed.
+   90 = straight down). Side views are drawn with the far-side limbs in shade.
    "face" is the body's handedness on screen: +1 for a figure standing and
    facing right (or that pose rotated: supine head-left, prone head-right),
    -1 for its mirror image. Knees and elbows bend the correct way round for
@@ -168,6 +168,24 @@ function pose(def, ph){
   return out;
 }
 
+/* ---- scenery: training kit drawn as solid objects ----
+   Top faces catch the light, sides fall into shade. y is always the surface the
+   athlete touches, so none of this affects the rig. */
+const INK = '#101A16';
+const box = (x, y, w, h, fill, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r||0.8}" fill="${fill}" stroke="${INK}" stroke-width="1.1"/>`;
+const steel = (x, y0, y1, w) => box(x-(w||3)/2, y0, w||3, y1-y0, '#5E7269', 0.6) + `<rect x="${x-(w||3)/2+0.5}" y="${y0+0.6}" width="0.8" height="${y1-y0-1.2}" fill="#C6D2C4" opacity="0.7"/>`;
+// timber slab on steel legs: a bench, a table, a step
+const slab = (x0, x1, y) => box(x0, y, x1-x0, 4.4, '#B07A48') + `<rect x="${x0+0.6}" y="${y+0.5}" width="${x1-x0-1.2}" height="1.2" fill="#E9BE82"/>`;
+const benchProp = (x0, x1, y) => box(x0+4, y+12, x1-x0-8, 2.4, '#465850', 0.4) + steel(x0+3.6, y+3, FLOOR) + steel(x1-3.6, y+3, FLOOR) + slab(x0, x1, y);
+const chairProp = (x0, x1, y, top) => steel(x0+1.8, top, y+2, 3) + box(x0-0.6, top, 4.6, 9, '#B07A48') + `<rect x="${x0}" y="${top+0.6}" width="1.2" height="7.6" fill="#E9BE82"/>` + benchProp(x0, x1, y);
+const postProp = (x, y0) => box(x-3.2, FLOOR-2.6, 6.4, 2.6, '#465850', 0.5) + steel(x, y0, FLOOR, 4);
+// a pull-up bar seen end-on, carried by a bracket on the rig's upright
+const rigProp = (B, top) => { const X = B[0]+17; return box(X-4, FLOOR-2.6, 8, 2.6, '#465850', 0.5) + steel(X, top-2, FLOOR, 4.2)
+  + `<path d="M${X-1} ${top+1.4}H${B[0]}V${B[1]-1}" fill="none" stroke="${INK}" stroke-width="4.4" stroke-linejoin="round"/><path d="M${X-1} ${top+1.4}H${B[0]}V${B[1]-1}" fill="none" stroke="#5E7269" stroke-width="2.4" stroke-linejoin="round"/>`
+  + `<circle cx="${B[0]}" cy="${B[1]}" r="2.3" fill="#F6D860" stroke="${INK}" stroke-width="1.1"/>`; };
+const railProp = (x0, x1, y) => `<g opacity="0.55">${steel(x0+5, y-3, FLOOR-3)}${steel(x1-1, y-3, FLOOR-3)}${box(x0+3, y-4, x1-x0, 2.6, '#5E7269', 1.3)}</g>` + steel(x0+2, y+1, FLOOR) + steel(x1-2, y+1, FLOOR)
+  + box(x0, y-1.2, x1-x0, 3, '#5E7269', 1.5) + `<rect x="${x0+1}" y="${y-0.7}" width="${x1-x0-2}" height="0.9" rx="0.4" fill="#F6D860"/>`;
+
 /* ---- move library: one entry per animation type ----
    dur: seconds per loop · still: phase shown when motion is reduced
    vb: viewBox when a pose needs more room · props: static scenery */
@@ -189,6 +207,16 @@ const pushupDef = (o) => {
 const hold = (def) => Object.assign({still:0}, def);
 
 const MOVES = {
+  /* ---------- not exercises: the athlete in the app's own scenes ---------- */
+  // Session complete: both arms thrown up, a small bounce on the toes.
+  cheer:{view:'front', face:0, dur:1.5, still:0.4, keys:[
+      K(0, {hy:STAND+2.5, w:5, lift:0}, L('aN',-38,-70), L('aF',218,250)), K(0.3, {hy:STAND-2, w:6, lift:2.4}, L('aN',-58,-66), L('aF',238,246)),
+      K(0.46, {hy:STAND-2, w:6, lift:2.4}), K(0.72, {hy:STAND+2.5, w:5, lift:0}, L('aN',-38,-70), L('aF',218,250))],
+    pre:p => Object.assign(p, {hx:50, t:-90}, legsTo(50+p.w, G-p.lift, 50-p.w, G-p.lift))},
+  // Session cut short: standing easy, hands on hips, catching breath.
+  breather:{view:'front', face:0, dur:3, still:0, keys:[
+      K(0, {hy:STAND+0.6}, L('aN',44,121), L('aF',136,59)), K(0.45, {hy:STAND-0.1}, L('aN',41,122), L('aF',139,58))],
+    pre:p => Object.assign(p, {hx:50, t:-90}, legsTo(55.5, G, 44.5, G))},
   /* ---------- warm-up ---------- */
   // Big forward arm circles, straight arms. Behind the body the arm swings out
   // to the side (circumduction), so that half of the circle is foreshortened.
@@ -266,7 +294,7 @@ const MOVES = {
     const tx = solve(x => { const {mk, al} = top(x); return wrap(ang(shoulderOf(mk(al)), P) - al) + 90; }, 70, 96);
     const {mk, al:alTop} = top(tx), alBot = alForShoulderY(mk, P[1]-8.5, 181, alTop);
     return {face:-1, dur:2.2, still:0.45, ext:[4, 28, 68],
-      props:'<path class="bar" d="M4 68.5H28M6 68.5V90M26 68.5V90"/>',
+      props:benchProp(2, 29, 68.5),
       keys:[K(0, {al:alTop}, T('aN',...P), T('aF',...P)), K(0.12, {al:alTop}), K(0.5, {al:alBot}), K(0.58, {al:alBot})],
       pre:p => Object.assign(p, mk(p.al)), pins:[['aN.end'],['lN.toe']]};
   })(),
@@ -312,7 +340,7 @@ const MOVES = {
   benchdip:(() => {
     const P = [30, 66], A = [62.8, G], St = [P[0]+1.5, P[1]-29.4], Sb = [P[0]+6.5, P[1]-20.2];
     return {face:1, dur:2.6, still:0.45, ext:[6, 31, 68.5],
-      props:'<path class="bar" d="M6 68.5H31M8 68.5V90M29 68.5V90"/>',
+      props:benchProp(4, 33, 68.5),
       keys:[K(0, {d:0}), K(0.1, {}), K(0.45, {d:1}), K(0.55, {}), K(0.95, {d:0})],
       pre:p => {
         const S = [lerp(St[0], Sb[0], p.d), lerp(St[1], Sb[1], p.d)], t = lerp(-100, -86, p.d), H = add(S, t, -BONE.torso);
@@ -325,7 +353,7 @@ const MOVES = {
   dip:(() => {
     const P = [50, 52], St = [P[0]+1.5, P[1]-29.4], Sb = [P[0]+13, P[1]-14.6];
     return {face:1, dur:3, still:0.5, ext:[P[0]-26, P[0]+24, P[1]+2.5],
-      props:`<path class="bar" d="M${P[0]-26} ${P[1]+2.5}H${P[0]+24}M${P[0]-24} ${P[1]+2.5}V90M${P[0]+22} ${P[1]+2.5}V90"/>`,
+      props:railProp(P[0]-26, P[0]+24, P[1]+2.5),
       keys:[K(0, {d:0}), K(0.1, {}), K(0.5, {d:1}), K(0.58, {}), K(0.95, {d:0})],
       pre:p => {
         const S = [lerp(St[0], Sb[0], p.d), lerp(St[1], Sb[1], p.d)], t = lerp(-80, -62, p.d), H = add(S, t, -BONE.torso);
@@ -382,7 +410,7 @@ const MOVES = {
   // Bulgarian split squat: rear foot laces-down on a chair seat behind, the
   // hips drop almost straight down, back knee toward the floor.
   bulgariansplit:{dur:2.8, still:0.45,
-    props:'<path class="bar" d="M4 70.5H27M6 70.5V90M25 70.5V90M5 70.5V48"/>', ext:[4, 27, 48],
+    props:chairProp(4, 29, 70.5, 48), ext:[4, 27, 48],
     keys:[K(0, {hx:51, hy:53.2, t:-87}), K(0.1, {}), K(0.45, {hx:46.5, hy:69, t:-78}), K(0.55, {}), K(0.95, {hx:51, hy:53.2, t:-87})],
     pre:p => Object.assign(p, T('lN', 66, G), T('lF', 22, 67.5), {'lN.f':0, 'lF.f':180}, L('aN',98,86), L('aF',98,86)),
     pins:[['lN.end'],['lF.end']]},
@@ -390,7 +418,7 @@ const MOVES = {
   // sit down and back on the standing leg (heel down), torso leaning forward
   // for balance, one hand sliding down a doorframe, the other reaching forward.
   pistol:{dur:3.2, still:0.45,
-    props:'<path class="bar" d="M58 6V90"/>', ext:[58, 58, 6],
+    props:postProp(59.5, 6), ext:[58, 58, 6],
     keys:[K(0, {hx:47, hy:STAND, t:-89, e2:56, hand:44}, L('aF',30,10)), K(0.08, {}),
       K(0.45, {hx:37.5, hy:72.5, t:-43, e2:-4, hand:74}, L('aF',-6,-8)), K(0.55, {}),
       K(0.95, {hx:47, hy:STAND, t:-89, e2:56, hand:44}, L('aF',30,10))],
@@ -497,7 +525,7 @@ const MOVES = {
   // Reverse snow angel, seen from above (the sweep happens along the floor):
   // straight arms hover and sweep from the hips out and up overhead and back.
   snowangel:{view:'top', face:0, bar:12, dur:3.8, still:0.45,
-    props:'<rect class="mat" x="22" y="4" width="56" height="94" rx="6"/>',
+    props:`<rect x="20" y="0" width="60" height="101" rx="5" fill="#3B6A5B" stroke="${INK}" stroke-width="1.2"/><rect x="23" y="3" width="54" height="95" rx="3" fill="none" stroke="#F1F3EC" stroke-width="0.8" opacity="0.4"/>`,
     keys:[K(0, {a:0}), K(0.08, {}), K(0.45, {a:1}), K(0.58, {}), K(0.95, {a:0})],
     pre:p => Object.assign(p, {hx:50, hy:56, t:-90, n:0}, L('aN', lerp(84, -55, p.a)), L('aF', lerp(96, 235, p.a)), legsTo(52.5, 93, 47.5, 93))},
   // Prone Y-raise: chest and legs stay down, arms (out in a Y, so slightly
@@ -722,7 +750,7 @@ function bridgeDef(march, single){
     }, pins:single ? [['aN.end'],['lF.end']] : [['aN.end']]};
 }
 /* Hanging from an overhead bar (side view, facing right; the bar is seen end-on
-   as a small ring under its ceiling strap). Both hands are fixed on the bar and
+   as a disc on the rig's bracket). Both hands are fixed on the bar and
    the arms are solved to them, so the body can only move by bending the elbows
    or by moving the shoulder girdle: keys give the shoulder joint (rx, ry), the
    girdle offset sy (negative = shoulders shrugged up to the ears, a passive
@@ -733,10 +761,10 @@ function hangMove(o, extra){ const d = hangDef(o); return Object.assign(d, extra
 function hangDef(o){
   const B = o.bar, k = o.k || 1, reach = k*ARM - 0.5;
   const hang = Object.assign({rx:B[0], ry:B[1] + reach, sx:-1.5, sy:0, t:-93, n:10, c:0, hf:8, kb:100, an:45}, o.hang);
-  const top = B[1] - (o.strap || 7), strap = `M${B[0]+0.6} ${B[1]-1.7}L${B[0]+3} ${top}H${B[0]+10}`;
+  const top = B[1] - (o.strap || 7);
   return {face:1, still:0, hang,
-    props:`<circle class="bar" cx="${B[0]}" cy="${B[1]}" r="1.8" fill="none"/><path class="bar" d="${strap}"/>`,
-    ext:[B[0]-1, B[0]+10, top],
+    props:rigProp(B, top),
+    ext:[B[0]-1, B[0]+20, top-2],
     pre:p => {
       const S = [p.rx - p.sx, p.ry - p.sy], H = add(S, p.t, -BONE.torso);
       const u = p.t + 180 - p.hf, l = u + p.kb, f = l + p.an - 90;
@@ -759,7 +787,7 @@ function towelRowDef(){
   const qy = solve(y => dist(Sb, [90, y]) - dist(St, [90, y]) - (ARM - 0.5 - 9), 10, 70), Q = [90, qy];
   const Lt = dist(Sb, Q) - (ARM - 0.5);
   return {face:1, dur:2.6, still:0.45, dyn:'towel', anchor:Q,
-    props:'<path class="bar" d="M92 8V90"/>', ext:[92, 92, 8],
+    props:postProp(93, 8), ext:[92, 92, 8],
     keys:[K(0, {al:alBot}), K(0.1, {}), K(0.45, {al:alTop}), K(0.58, {}), K(0.95, {al:alBot})],
     pre:p => {
       Object.assign(p, mk(p.al), {n:-4});
@@ -776,7 +804,7 @@ function tableRowDef(archer){
   const alBot = solve(al => dist(shoulderOf(mk(al)), P) - (ARM - 0.5), 195, 240);
   const alTop = solve(al => dist(shoulderOf(mk(al)), P) - 16, alBot, 240);
   return {face:1, dur:2.6, still:0.45, ceil:34, ext:[0, 36, 34],
-    props:'<path class="bar" d="M0 34H36M3 34V90"/>',
+    props:steel(4, 37, FLOOR) + slab(-1, 37, 34),
     keys:[K(0, {al:alBot}), K(0.1, {}), K(0.45, {al:alTop}), K(0.58, {}), K(0.95, {al:alBot})],
     pre:p => Object.assign(p, mk(p.al), {n:-6}, T('aN', ...P), T('aF', ...P, archer ? {'aF.str':1} : {})),
     pins:[['aN.end'],['lN.end']]};
@@ -900,9 +928,15 @@ function burpeeDef(kind){
     pins:[['aN.end', kind==='step' ? 0.24 : 0.2, kind==='step' ? 0.83 : 0.2 + (kind==='half' ? 0.32 : 0.5)]]};
 }
 
-/* ---- rendering ---- */
+/* ---- rendering ----
+   The rig above decides where every joint is; this part dresses it: tapered
+   limbs with muscle on the correct side, kit, two-tone shading and a warm rim
+   from a low sun. Everything is a handful of SVG paths rebuilt per frame. */
 // Frame each move: a square viewBox (never smaller than 100 units, so every
 // figure is drawn at the same scale) centred on everything the move touches.
+// The floor always sits at FLOOR_AT of the frame's height, so whatever is
+// behind the figure (the yard, a thumbnail's ground) can line up with it.
+const FLOOR_AT = 0.9;
 function frameOf(def){
   if(def._vb) return def._vb;
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
@@ -913,49 +947,226 @@ function frameOf(def){
     Object.values(q.limbs).forEach(lb => [...lb.pts, lb.toe].forEach(pt => pt && take(pt[0]-cx, pt[1], 2.5)));
   }
   if(def.ext){ take(def.ext[0], def.ext[2], 1); take(def.ext[1], def.ext[2], 1); }
+  const top = def.view==='top';
   // side views keep the floor in shot, so a tall move (hanging from a bar) also needs room down to it
-  const W = Math.max(100, x1-x0+12, y1-y0+12, def.view==='top' ? 0 : FLOOR+10-y0), cxm = (x0+x1)/2, cym = (y0+y1)/2;
-  let y = def.view==='top' ? cym - W/2 : lerp(FLOOR+6-W, cym-W/2, 0.85);
-  if(def.view!=='top') y = Math.max(Math.min(y, y0-5), FLOOR+5-W);
-  return (def._vb = [cxm-W/2, y, W]);
+  const W = Math.max(100, x1-x0+12, y1-y0+12, top ? 0 : (FLOOR+4-y0)/FLOOR_AT), cxm = (x0+x1)/2;
+  return (def._vb = [cxm-W/2, top ? (y0+y1)/2 - W/2 : FLOOR - FLOOR_AT*W, W]);
 }
-function svgPts(pts){ return 'M' + pts.map(q => q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L'); }
-function drawFig(svg, ph){
+
+/* Body profiles: [position along the bone, thickness on the front, on the back] */
+const BODY = {
+  ua:[[0,3.5,3.3],[0.35,3.5,3.3],[0.75,2.6,2.7],[1,2.3,2.3]],
+  fa:[[0,2.4,2.4],[0.28,2.8,2.5],[0.7,2.1,2],[1,1.7,1.7]],
+  th:[[0,4.7,5.2],[0.3,5,4.7],[0.7,3.9,3.6],[1,3.1,2.9]],
+  sh:[[0,3,2.9],[0.3,2.6,4],[0.65,2.1,2.7],[1,1.9,2]],
+  shorts:[[0,5.1,5.7],[0.3,5.4,5.2],[0.56,5,4.8]],
+  tank:[[0.1,4.7,4.9],[0.36,4.4,4.1],[0.72,6.1,4.9],[0.93,5,4.6],[1.03,2.8,3.4]],
+  pelvis:[[-0.08,4,4.6],[0.05,4.9,5.7],[0.24,4.9,4.8]],
+  neck:[[0,3.2,3.2],[0.5,2.7,2.7],[1,2.7,2.7]],
+  // seen from the front, above or head-on: same body, both sides alike
+  tankW:[[0.1,5.4,5.4],[0.36,5.2,5.2],[0.74,7.3,7.3],[0.95,6.6,6.6],[1.05,3.2,3.2]],
+  pelvisW:[[-0.08,4.6,4.6],[0.05,6,6],[0.24,5.7,5.7]],
+  calfW:[[0,3,3],[0.3,3.3,3.3],[0.65,2.4,2.4],[1,1.9,1.9]],
+  yoke:[[-0.12,3.6,3.6],[0.15,5.4,5.4],[0.5,6,6],[0.85,5.4,5.4],[1.12,3.6,3.6]],
+};
+const f1 = n => n.toFixed(1);
+// closed smooth outline through a list of points (quadratics between midpoints);
+// nothing is drawn below the ground, so a body lying down rests flat on it
+function blob(pts, ground){
+  const P = pts.map(p => [p[0], Math.min(p[1], ground)]), n = P.length;
+  const mid = (a, b) => f1((a[0]+b[0])/2)+' '+f1((a[1]+b[1])/2);
+  let d = 'M' + mid(P[n-1], P[0]);
+  for(let i=0;i<n;i++) d += 'Q'+f1(P[i][0])+' '+f1(P[i][1])+' '+mid(P[i], P[(i+1)%n]);
+  return d + 'Z';
+}
+const disc = (c, r, ground) => { r = Math.min(r, ground - c[1]); return r<=0 ? '' : `M${f1(c[0]-r)} ${f1(c[1])}a${f1(r)} ${f1(r)} 0 1 0 ${f1(2*r)} 0a${f1(r)} ${f1(r)} 0 1 0 ${f1(-2*r)} 0Z`; };
+/* One tapered segment. at(t) -> [x, y, direction]. front: which side of the
+   direction of travel is the front of the body (+1/-1). Returns the outline,
+   the shaded strip away from the light and the lit edge towards it. Both strips
+   narrow to nothing as the segment turns to point at the light, so the shading
+   swings round a moving limb without popping. */
+function tube(at, prof, front, light, ground){
+  const A = [], B = [], sA = [], sB = [], rA = [], rB = [];
+  let first, last;
+  prof.forEach(([t, f, b], i) => {
+    const [x, y, u] = at(t), n = dir(u+90), a = front>0 ? f : b, c = front>0 ? b : f;
+    const s = n[0]*light[0] + n[1]*light[1];
+    const pt = o => [x + n[0]*o, y + n[1]*o];
+    A.push(pt(a)); B.push(pt(-c));
+    sA.push(pt(a*(1 - 1.05*Math.max(0, -s)))); sB.push(pt(-c*(1 - 1.05*Math.max(0, s))));
+    rA.push(pt(a*(1 - 0.3*Math.max(0, s)))); rB.push(pt(-c*(1 - 0.3*Math.max(0, -s))));
+    if(!i) first = add([x, y], u, -0.62*(a+c)/2);
+    last = add([x, y], u, 0.62*(a+c)/2);
+  });
+  const strip = (o, i) => blob([...o, ...i.slice().reverse()], ground);
+  const u0 = at(0.5)[2], n0 = dir(u0+90), lit = n0[0]*light[0] + n0[1]*light[1] > 0;
+  return {d:blob([first, ...A, last, ...B.reverse()], ground),
+    shade:lit ? strip(B.slice().reverse(), sB) : strip(A, sA),
+    rim:lit ? strip(A, rA) : strip(B.slice().reverse(), rB)};
+}
+const bone = (a, b) => { const u = ang(a, b); return t => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), u]; };
+// shoe in its own frame: x from the ankle towards the toe, y towards the sole
+const SHOE = [[-1.9,-2.9],[-3.2,-0.6],[-3.1,2.5],[1.6,2.5],[8.1,2.5],[8.5,0.9],[6.3,-0.6],[3.4,-1.9],[1.9,-3]];
+const SOLE = [[-3.3,1.5],[-3.2,2.6],[1.6,2.6],[8.2,2.6],[8.6,1.3],[1.6,1.6]];
+const SHOE_FRONT = [[-2.3,-2.6],[-2.9,0.6],[-2.8,2.5],[2.8,2.5],[2.9,0.6],[2.3,-2.6]];
+const SOLE_FRONT = [[-2.9,1.5],[-2.9,2.6],[2.9,2.6],[2.9,1.5]];
+
+const HEAD = {   // centred on the head joint, up is -y, facing +x
+  side:`<path class="f-skin key" d="M-4.4 2.4C-6 -3.6 -2.8 -6.5 0.8 -6.5C4.4 -6.4 5.5 -4 5.4 -1.6L6.7 0.9L5.5 1.7L5.3 3.9C5 5.7 3.4 6.3 1.4 5.9C-0.6 5.5 -3.4 4.6 -4.4 2.4Z"/>
+    <path class="f-shade" d="M1.4 5.9C3.4 6.3 5 5.7 5.3 3.9C3.4 4.6 0.6 3.6 -0.6 1.8L-4.4 2.4C-3.4 4.6 -0.6 5.5 1.4 5.9Z"/>
+    <path class="f-hair" d="M-1.2 3.4C-5.8 4.4 -7.9 -1.6 -5.6 -4.9C-3.4 -8 3.9 -8.2 5.8 -3.3C3.8 -3.6 1.6 -3.4 0.9 -2C0.5 -0.8 0.2 1.6 -1.2 3.4Z"/>
+    <path class="f-band" d="M-6.7 -1.2C-3 -0.7 1.6 -1.8 5.7 -3.9L5.4 -2C1.8 -0.1 -2.8 0.9 -6.7 0.5Z"/>
+    <circle class="f-skin" cx="0" cy="1" r="1.3"/>`,
+  front:`<path class="f-skin key" d="M-5 -1.5C-5 -8 5 -8 5 -1.5C5.2 2.6 3 6.3 0 6.3C-3 6.3 -5.2 2.6 -5 -1.5Z"/>
+    <path class="f-shade" d="M-5 -0.6C-4.4 3 -2 4.7 0 4.7C2 4.7 4.4 3 5 -0.6C5.2 2.6 3 6.3 0 6.3C-3 6.3 -5.2 2.6 -5 -0.6Z"/>
+    <path class="f-hair" d="M-5.4 -0.4C-6.7 -9.6 6.7 -9.6 5.4 -0.4C4.8 -3 3 -4 0 -4C-3 -4 -4.8 -3 -5.4 -0.4Z"/>
+    <path class="f-band" d="M-5.5 -3.5C-3 -4.7 3 -4.7 5.5 -3.5L5.4 -1.7C3 -2.9 -3 -2.9 -5.4 -1.7Z"/>`,
+  back:`<path class="f-hair key" d="M-5.4 -1C-5.6 -8.6 5.6 -8.6 5.4 -1C5.4 3.2 3.4 5.8 0 5.8C-3.4 5.8 -5.4 3.2 -5.4 -1Z"/>
+    <path class="f-band" d="M-5.5 -1.2C-3 0.2 3 0.2 5.5 -1.2L5.4 0.7C3 2 -3 2 -5.4 0.7Z"/>`,
+};
+/* Colours live on the figure itself so both pages draw the same athlete. */
+const KIT = '--skin:#BC7F57; --hair:#2B2320; --tank:#F1F3EC; --shorts:#FF8659; --shoe:#F1F3EC; --sole:#F6D860; --band:#F6D860; --ink:#101A16;';
+const KIT_FAR = '--skin:#7E5641; --shorts:#B25B40; --shoe:#A9ADA3; --sole:#A8924A;';
+
+const PART = {aF:1, lF:1, lN:1, aN:1};
+function drawFig(svg, ph, now){
   const def = MOVES[svg.dataset.type];
   if(!def) return;
-  const q = pose(def, ph), el = svg._el || (svg._el = {
-    fig:svg.querySelector('.figure'), torso:svg.querySelector('.torso'), head:svg.querySelector('.head'),
-    aN:svg.querySelector('.aN'), aF:svg.querySelector('.aF'), lN:svg.querySelector('.lN'), lF:svg.querySelector('.lF'),
-    dyn:svg.querySelector('.dyn'), floor:svg.querySelector('.floor')});
-  const cam = q.cam;
-  el.fig.setAttribute('transform', cam ? `translate(${(-cam).toFixed(2)} 0)` : '');
-  if(el.floor && (def.travel!==undefined || def.crawl)) el.floor.style.strokeDashoffset = cam.toFixed(2);
-  const [H, S] = [q.H, q.S];
-  let d;
-  if(q.view==='head'){ d = svgPts([q.rF, q.rN]); q.head = [q.S[0], q.S[1] + 4.5]; }
-  else if(q.c){
+  const q = pose(def, ph), view = q.view, side = view==='side', p = q.p;
+  let el = svg._el;
+  if(!el){
+    const $ = s => svg.querySelector(s);
+    el = svg._el = {fig:$('.figure'), cast:$('.cast'), pool:$('.pool'), torso:$('.torso'), tShade:$('.t-shade'), tRim:$('.t-rim'), pelvis:$('.pelvis'), neck:$('.neck'),
+      head:$('.head'), dyn:$('.dyn'), dust:$('.dust'), limbs:{}};
+    for(const id in PART){ const g = $('.g-'+id), o = el.limbs[id] = {}; g.querySelectorAll('path').forEach(n => { o[n.dataset.k] = n; }); }
+  }
+  const cam = q.cam, ground = view==='top' ? 1e6 : FLOOR;
+  const light = svg.dataset.light==='right' ? [0.62, -0.78] : [-0.5, -0.87];
+  if(svg._cam !== cam){ svg._cam = cam; el.fig.setAttribute('transform', cam ? `translate(${(-cam).toFixed(2)} 0)` : ''); }
+  const face = q.face || 1, H = q.H, S = q.S;
+  let head = q.head, headUp = p.t + (p.n||0);
+
+  // the trunk follows the spine's curve
+  let spine = bone(H, S);
+  if(q.c){
     const m = [(H[0]+S[0])/2, (H[1]+S[1])/2], nrm = dir(ang(H, S) - 90), cp = [m[0] + nrm[0]*q.c*2, m[1] + nrm[1]*q.c*2];
-    d = `M${H[0].toFixed(1)} ${H[1].toFixed(1)}Q${cp[0].toFixed(1)} ${cp[1].toFixed(1)} ${S[0].toFixed(1)} ${S[1].toFixed(1)}`;
-  } else d = svgPts([H, S]);
-  if(def.bar && q.view!=='head') d += svgPts([q.rF, q.rN]);
-  el.torso.setAttribute('d', d);
-  el.head.setAttribute('cx', q.head[0].toFixed(1)); el.head.setAttribute('cy', q.head[1].toFixed(1));
-  ['aN','aF','lN','lF'].forEach(id => {
-    const lb = q.limbs[id], pts = lb.toe ? [...lb.pts, lb.toe] : lb.pts;
-    el[id].setAttribute('d', q.view==='head' && id==='lN' ? '' : svgPts(pts));
-  });
+    spine = t => {
+      const k = clamp(t, 0, 1), a = [lerp(H[0], cp[0], k), lerp(H[1], cp[1], k)], b = [lerp(cp[0], S[0], k), lerp(cp[1], S[1], k)], u = ang(a, b);
+      return [...add([lerp(a[0], b[0], k), lerp(a[1], b[1], k)], u, (t-k)*BONE.torso), u];
+    };
+  }
+  let tr;
+  if(view==='head'){
+    head = [S[0], S[1] + 4.5]; headUp = ang(q.rF, q.rN) - 90;
+    tr = tube(bone(q.rF, q.rN), BODY.yoke, 1, light, ground);
+    el.pelvis.setAttribute('d', '');
+  } else {
+    tr = tube(spine, side ? BODY.tank : BODY.tankW, face, light, ground);
+    el.pelvis.setAttribute('d', tube(spine, side ? BODY.pelvis : BODY.pelvisW, face, light, ground).d);
+  }
+  el.torso.setAttribute('d', tr.d); el.tShade.setAttribute('d', tr.shade); el.tRim.setAttribute('d', tr.rim);
+  el.neck.setAttribute('d', view==='head' ? '' : tube(bone(add(S, p.t, -1), head), BODY.neck, 1, light, ground).d);
+  el.head.setAttribute('transform', `translate(${f1(head[0])} ${f1(head[1])}) rotate(${f1(headUp+90)})${side && face<0 ? ' scale(-1 1)' : ''}`);
+
+  let lowest = 0, x0 = 1e9, x1 = -1e9, cast = '';
+  for(const id in PART){
+    const lb = q.limbs[id], o = el.limbs[id], arm = id[0]==='a', near = id[1]==='N';
+    if(view==='head' && id==='lN'){ for(const k in o) o[k].setAttribute('d', ''); continue; }
+    let [r, m, e] = lb.pts;
+    if(!side && view!=='head'){
+      // the rig hangs both arms and legs from one point; seen from the front they sit at the shoulders and hips
+      const w = near ? 1 : -1;
+      if(arm && !def.bar){ const k = 5.6*w; r = [r[0]+k, r[1]+1]; m = [m[0]+k, m[1]+1]; e = [e[0]+k, e[1]+1]; }
+      if(!arm){ r = [r[0]+2.9*w, r[1]]; m = [m[0]+1.5*w, m[1]]; }
+    }
+    const fr = -face, U = bone(r, m), D = bone(m, e);
+    const up = tube(U, arm ? BODY.ua : BODY.th, fr, light, ground), lo = tube(D, arm ? BODY.fa : side ? BODY.sh : BODY.calfW, fr, light, ground);
+    let skin = up.d + disc(m, arm ? 2.2 : 3, ground) + lo.d, shade = up.shade + lo.shade, rim = up.rim + lo.rim;
+    if(arm){
+      // hands lie flat where they are planted, otherwise a loose fist past the wrist
+      if(ground - e[1] < 3.4){
+        const flip = S[0]<H[0], palm = [[-2.4,-1.6],[-2.2,2.4],[4,2.4],[4.6,1],[1.6,-2]].map(v => [e[0] + (flip ? -v[0] : v[0]), e[1] + v[1]]);
+        skin += blob(flip ? palm.reverse() : palm, ground);   // same winding as the arm, or the overlap would cut a hole
+      }
+      else skin += disc(add(e, ang(m, e), 1), 2.6, ground);
+    } else {
+      const c = tube(U, BODY.shorts, fr, light, ground);
+      o.cloth.setAttribute('d', c.d);
+      const set = (k, shape, u, v) => o[k].setAttribute('d', blob(shape.map(s => [e[0] + u[0]*s[0] + v[0]*s[1], e[1] + u[1]*s[0] + v[1]*s[1]]), ground));
+      if(lb.f!==undefined){ const u = dir(lb.f), v = dir(lb.f + 90*face); set('shoe', SHOE, u, v); set('sole', SOLE, u, v); }
+      else { const v = view==='front' ? [0, 1] : dir(ang(m, e)), u = [v[1], -v[0]]; set('shoe', SHOE_FRONT, u, v); set('sole', SOLE_FRONT, u, v); }
+    }
+    o.skin.setAttribute('d', skin);
+    if(o.shade) o.shade.setAttribute('d', shade);
+    if(o.rim) o.rim.setAttribute('d', rim);
+    const tip = lb.toe || e;
+    lowest = Math.max(lowest, e[1], tip[1], m[1]);
+    if(el.cast) cast += svgPts(lb.toe ? [r, m, e, lb.toe] : [r, m, e]);
+    [r, m, e, tip].forEach(v => { x0 = Math.min(x0, v[0]); x1 = Math.max(x1, v[0]); });
+    if(!arm && now!==undefined) landing(svg, el, id, tip, cam, now);
+  }
+  if(el.cast){ // the low sun is behind the athlete, so the shadow falls towards us
+    const hd = add(head, 0, -0.1);
+    el.cast.setAttribute('d', cast + svgPts([H, S]) + svgPts([S, head]) + svgPts([hd, head]));
+    const up = clamp((G - lowest)/16, 0, 1), w = (x1-x0)/2 + 5;   // contact shade fades as the body leaves the ground
+    el.pool.setAttribute('cx', f1((x0+x1)/2)); el.pool.setAttribute('rx', f1(w*(1-0.35*up))); el.pool.setAttribute('opacity', (0.5*(1-0.75*up)).toFixed(2));
+  }
   if(el.dyn && def.dyn==='towel'){ const e = q.limbs.aN.pts[2]; el.dyn.setAttribute('d', svgPts([def.anchor, e])); }
+  if(el.dust && now!==undefined) drawDust(svg, el, now);
 }
-function figureSVG(type){
-  const def = MOVES[type] || MOVES.march;
-  const travel = def.travel!==undefined || def.crawl;
+function svgPts(pts){ return 'M' + pts.map(q => f1(q[0])+' '+f1(q[1])).join('L'); }
+
+/* A foot coming down from a real lift kicks up a little chalk. */
+function landing(svg, el, id, tip, cam, now){
+  if(!el.dust) return;
+  const st = svg._feet || (svg._feet = {}), lift = G - tip[1];
+  if(lift > 1.6) st[id] = Math.max(st[id]||0, lift);
+  else { if(st[id] > 5) (svg._puffs || (svg._puffs = [])).push({t:now, x:tip[0]-cam, s:clamp(st[id]/12, 0.45, 1.1)}); st[id] = 0; }
+}
+function drawDust(svg, el, now){
+  const live = (svg._puffs || []).filter(d => now - d.t < 620).slice(-3), n = el.dust.children;
+  svg._puffs = live;
+  for(let i=0;i<n.length;i++){
+    const d = live[(i/4)|0], c = n[i];
+    if(!d){ if(c._on){ c._on = false; c.setAttribute('r', 0); } continue; }
+    const k = (now - d.t)/620, out = 1 - (1-k)*(1-k), sgn = i%2 ? 1 : -1, far = i%4 < 2 ? 1 : 0.55;
+    c._on = true;
+    c.setAttribute('cx', f1(d.x + sgn*(2 + 11*out*far)*d.s)); c.setAttribute('cy', f1(FLOOR - 0.6 - 3.4*out*(1.5-far)*d.s));
+    c.setAttribute('r', f1((1 + 2.6*out)*d.s)); c.setAttribute('opacity', (0.5*(1-k)).toFixed(2));
+  }
+}
+
+/* figureSVG(type, {stage}): stage adds the cast shadow and landing dust for the
+   large demos; small still figures skip them. light: which side the sun is on. */
+function figureSVG(type, {stage=false, light='left'} = {}){
+  const def = MOVES[type] || MOVES.march, view = def.view || 'side';
   const [vx, vy, W] = frameOf(def);
-  const floor = def.view==='top' ? '' : `<path class="floor${travel ? ' ticks' : ''}" d="M${(vx-20).toFixed(1)} ${FLOOR}H${(vx+W+20).toFixed(1)}"/>`;
-  return `<svg class="fig t-${type}" data-type="${type}" viewBox="${[vx, vy, W, W].map(v => v.toFixed(1)).join(' ')}" aria-hidden="true">
-    ${floor}${def.props || ''}${def.dyn ? '<path class="bar dyn"/>' : ''}
-    <g class="figure"><path class="aF far"/><path class="lF far"/><path class="torso"/><circle class="head" r="${BONE.headR}"/><path class="lN"/><path class="aN"/></g>
+  const limb = (id, far) => `<g class="g-${id}"${far ? ` style="${KIT_FAR}"` : ''}><path data-k="skin" class="${id} f-skin key"/>${id[0]==='l' ? '<path data-k="cloth" class="f-shorts key"/>' : ''}${far ? '' : '<path data-k="shade" class="f-shade"/><path data-k="rim" class="f-rim"/>'}${id[0]==='l' ? '<path data-k="shoe" class="f-shoe key"/><path data-k="sole" class="f-sole"/>' : ''}</g>`;
+  const flat = view==='front' || view==='top';   // both sides are equally near
+  const grounded = view!=='top';
+  const headArt = HEAD[view==='side' ? 'side' : view==='front' ? 'front' : 'back'];
+  const hips = '<path class="pelvis f-shorts key"/>';
+  const trunk = `<path class="neck f-skin key"/>${flat ? '' : hips}<path class="torso f-tank key"/><path class="t-shade f-shade"/><path class="t-rim f-rim"/>`;
+  const headG = `<g class="head">${headArt}</g>`;
+  // stable order: far side, trunk, near side; head-on, the head leads the shoulders
+  const body = flat ? `${hips}${limb('lF')}${limb('lN')}${trunk}${limb('aF')}${limb('aN')}${headG}`
+    : view==='head' ? `${limb('lF', true)}${limb('lN')}${trunk}${limb('aF')}${limb('aN')}${headG}`
+    : `${limb('aF', true)}${limb('lF', true)}${trunk}${headG}${limb('lN')}${limb('aN')}`;
+  return `<svg class="fig t-${type}" data-type="${MOVES[type] ? type : 'march'}" data-light="${light}" data-view="${view}" style="${KIT}" viewBox="${[vx, vy, W, W].map(f1).join(' ')}" aria-hidden="true">
+    ${stage && grounded ? `<ellipse class="pool" cy="${FLOOR+0.6}" ry="2.2"/>` : ''}${def.props || ''}${def.dyn ? '<path class="towel dyn"/>' : ''}
+    <g class="figure">${stage && grounded ? `<g transform="matrix(1 0 ${light==='right' ? 0.42 : -0.3} -0.26 ${light==='right' ? -0.42*FLOOR : 0.3*FLOOR} ${1.26*FLOOR})"><path class="cast"/></g>` : ''}${body}</g>${stage && grounded ? `<g class="dust">${'<circle r="0"/>'.repeat(12)}</g>` : ''}
   </svg>`;
 }
+/* The figure's own look, shared by both pages (added once, only in a browser). */
+const FIG_CSS = `
+.fig .key{stroke:var(--ink); stroke-width:1.5; stroke-linejoin:round; paint-order:stroke;}
+.fig .f-skin{fill:var(--skin);} .fig .f-hair{fill:var(--hair);} .fig .f-tank{fill:var(--tank);} .fig .f-shorts{fill:var(--shorts);}
+.fig .f-shoe{fill:var(--shoe);} .fig .f-sole{fill:var(--sole);} .fig .f-band{fill:var(--band);}
+.fig .f-shade{fill:#14212B; opacity:0.3;} .fig .f-rim{fill:#FFE6B0; opacity:0.5;}
+.fig .cast{fill:none; stroke:#0B1310; stroke-width:7.5; stroke-linecap:round; stroke-linejoin:round; opacity:0.34;}
+.fig .pool{fill:#0B1310;} .fig .dust circle{fill:#F1F3EC;}
+.fig .towel{fill:none; stroke:#F6D860; stroke-width:2.2; stroke-linecap:round;}`;
+if(typeof document === 'object'){ const s = document.createElement('style'); s.textContent = FIG_CSS; document.head.appendChild(s); }
 /* FIGURE ENGINE END */
 
 if (typeof module === 'object' && module.exports) module.exports = {MOVES, pose, frameOf, BONE, G, FLOOR, ARM, LEG, figureSVG, drawFig};

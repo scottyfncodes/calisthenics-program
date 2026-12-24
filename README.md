@@ -22,7 +22,8 @@ The original 12-week program is still available at `program.html` (linked from H
   - wall-clock timers that catch up after backgrounding without running new moves unattended;
   - resume after a refresh, an accidental-tap guard, Back pauses instead of leaving, and the screen stays awake.
 - **Summary:** actual time, sets, reps and hold time, milestones and next-time targets. Ending early is reported as partial, never as complete.
-- **Animations (`js/figure.js`):** a kinematic stick-figure rig (fixed bones, IK for planted hands and feet, per-exercise key poses), now covering 68 movements including pull-ups, dips, leg raises and single-leg hinges. See `docs/animation-audit.md`.
+- **The yard (`js/scene.js`):** a training yard at sunrise behind the home screen, player and summary, drawn as vector layers. One value, the height of the sun, sets all of its light: it rises with the time you pick and with every set you finish. Nothing in it runs per frame.
+- **Animations (`js/figure.js`):** a dressed, shaded athlete drawn over a kinematic rig (fixed bones, IK for planted hands and feet, per-exercise key poses), now covering 68 movements including pull-ups, dips, leg raises and single-leg hinges. See `docs/animation-audit.md`.
 - Data stays on the device in `localStorage` (`cal-od-v1`). Unreadable data is set aside rather than deleted.
 
 ## Development
